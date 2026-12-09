@@ -103,6 +103,7 @@ option(BUILD_BATCH_SOLVER "Build stellarsolver batch solver program, instead of 
 option(BUILD_DEMOS "Build stellarsolver basic demonstration programs, instead of just the library" Off)
 option(BUILD_TESTS "Build stellarsolver tests, instead of just the library" Off)
 option(BUILD_CLI "Build stellarsolver command line interface, instead of just the library" Off)
+option(BUILD_BENCHMARK "Build stellarsolver-benchmark, which compares the speed of the solvers" Off)
 
 find_package(CFITSIO REQUIRED)
 find_package(GSL REQUIRED)
@@ -322,7 +323,7 @@ install(DIRECTORY
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/stellarsolver.pc.cmake ${CMAKE_CURRENT_BINARY_DIR}/stellarsolver.pc @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/stellarsolver.pc DESTINATION ${PKGCONFIG_INSTALL_PREFIX})
 
-if(BUILD_TESTER OR BUILD_BATCH_SOLVER OR BUILD_DEMOS OR BUILD_TESTS OR BUILD_CLI)
+if(BUILD_TESTER OR BUILD_BATCH_SOLVER OR BUILD_DEMOS OR BUILD_TESTS OR BUILD_CLI OR BUILD_BENCHMARK)
     set(SSolverUtilsLib_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/ssolverutils/fileio.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/ssolverutils/imagelabel.cpp
@@ -341,7 +342,7 @@ if(BUILD_TESTER OR BUILD_BATCH_SOLVER OR BUILD_DEMOS OR BUILD_TESTS OR BUILD_CLI
         Qt::Network
         Qt::Concurrent
         )
-endif(BUILD_TESTER OR BUILD_BATCH_SOLVER OR BUILD_DEMOS OR BUILD_TESTS OR BUILD_CLI)
+endif(BUILD_TESTER OR BUILD_BATCH_SOLVER OR BUILD_DEMOS OR BUILD_TESTS OR BUILD_CLI OR BUILD_BENCHMARK)
 
 #########################################################################################
 ## Stellar Solver Tester
@@ -568,6 +569,27 @@ if(BUILD_CLI)
 endif(APPLE)
 
 endif(BUILD_CLI)
+#########################################################################################
+## Stellar Solver Benchmark
+#########################################################################################
+if(BUILD_BENCHMARK)
+    add_executable(StellarSolverBenchmark ${CMAKE_CURRENT_SOURCE_DIR}/benchmark/main.cpp)
+    set_target_properties(StellarSolverBenchmark PROPERTIES OUTPUT_NAME "stellarsolver-benchmark")
+    target_link_libraries(StellarSolverBenchmark PUBLIC
+        stellarsolver
+        SSolverUtilsLib
+        ${CFITSIO_LIBRARIES}
+        ${GSL_LIBRARIES}
+        ${WCSLIB_LIBRARIES}
+        Qt::Core
+        Qt::Concurrent
+        )
+    if(APPLE)
+        install(TARGETS StellarSolverBenchmark RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX})
+    else(APPLE)
+        install(TARGETS StellarSolverBenchmark RUNTIME DESTINATION bin)
+    endif(APPLE)
+endif(BUILD_BENCHMARK)
 #########################################################################################
 ## Stellar Solver Testing
 #########################################################################################
