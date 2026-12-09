@@ -293,11 +293,20 @@ class STELLARSOLVER_API ExtractorSolver : public QThread
         bool runSEPExtractor();
 
         /**
-         * @brief convertToDegreeHeight is a function made for Watney and ASTAP Solvers since they use degree height not the astrometry scale numbers
+         * @brief convertToDegreeWidth converts a scale in the current scaleunit to the width of the image in degrees.
+         * FOCAL_MM assumes a 36 mm wide sensor, as astrometry.net does.
          * @param scale is the number for scale in the current scaleunit that needs to be converted
-         * @return the converted degree height
+         * @return the width of the image in degrees
          */
-        double convertToDegreeHeight(double scale);
+        double convertToDegreeWidth(double scale) const;
+
+        /**
+         * @brief convertToDegreeHeight converts a scale in the current scaleunit to the height of the image in degrees,
+         * which is what ASTAP's -fov option expects.
+         * @param scale is the number for scale in the current scaleunit that needs to be converted
+         * @return the height of the image in degrees
+         */
+        double convertToDegreeHeight(double scale) const;
 
     signals:
 

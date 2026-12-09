@@ -610,6 +610,16 @@ if(BUILD_TESTS)
     add_executable(TestTorture ${CMAKE_CURRENT_SOURCE_DIR}/tests/testtorture.cpp)
     target_link_libraries(TestTorture PUBLIC StellarSolverTestsLib)
 
+    # Asterion and the ASTAP field of view, with fake solver programs (QtTest)
+    if(USE_QT5)
+        find_package(Qt5 REQUIRED COMPONENTS Test)
+    else()
+        find_package(Qt6 REQUIRED COMPONENTS Test)
+    endif()
+    add_executable(TestAsterion ${CMAKE_CURRENT_SOURCE_DIR}/tests/testasterion.cpp)
+    target_link_libraries(TestAsterion PUBLIC StellarSolverTestsLib Qt::Test)
+    target_compile_definitions(TestAsterion PRIVATE DEMO_IMAGE="${CMAKE_CURRENT_SOURCE_DIR}/demos/randomsky.fits")
+
     file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/demos/pleiades.jpg" DESTINATION "${CMAKE_BINARY_DIR}/")
     file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/demos/randomsky.fits" DESTINATION "${CMAKE_BINARY_DIR}/")
     # Note: These are the index files that solve the above images best.

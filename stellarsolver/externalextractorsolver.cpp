@@ -11,6 +11,8 @@
 #include <QMessageBox>
 #include <QMutexLocker>
 #include <QRecursiveMutex>
+#include <QStandardPaths>
+#include <utility>
 #include <qmath.h>
 
 //WCS Includes
@@ -82,6 +84,12 @@ ExternalProgramPaths ExternalExtractorSolver::getDefaultExternalPaths(ComputerSy
                 paths.astapBinaryPath = "/usr/bin/astap";
             paths.watneyBinaryPath = "/opt/watney/watney-solve";
             paths.wcsPath = "/usr/bin/wcsinfo";
+            paths.asterionBinaryPath = "/usr/local/bin/asterion";
+            //StellarMate installs Asterion like /opt/astrometry and /opt/astap, with its catalogs beside it
+            if(QFile("/opt/asterion/asterion").exists())
+                paths.asterionBinaryPath = "/opt/asterion/asterion";
+            if(QDir("/opt/asterion/catalogs").exists())
+                paths.asterionCatalogPath = "/opt/asterion/catalogs";
             break;
         case LINUX_INTERNAL:
             paths.confPath = "$HOME/.local/share/kstars/astrometry/astrometry.cfg";
@@ -92,6 +100,12 @@ ExternalProgramPaths ExternalExtractorSolver::getDefaultExternalPaths(ComputerSy
                                     paths.astapBinaryPath = "/opt/astap/astap";
             paths.watneyBinaryPath = "/opt/watney/watney-solve";
             paths.wcsPath = "/usr/bin/wcsinfo";
+            paths.asterionBinaryPath = "/usr/local/bin/asterion";
+            //StellarMate installs Asterion like /opt/astrometry and /opt/astap, with its catalogs beside it
+            if(QFile("/opt/asterion/asterion").exists())
+                paths.asterionBinaryPath = "/opt/asterion/asterion";
+            if(QDir("/opt/asterion/catalogs").exists())
+                paths.asterionCatalogPath = "/opt/asterion/catalogs";
             break;
         case MAC_HOMEBREW:
             paths.confPath = "/usr/local/etc/astrometry.cfg";
@@ -100,6 +114,7 @@ ExternalProgramPaths ExternalExtractorSolver::getDefaultExternalPaths(ComputerSy
             paths.astapBinaryPath = "/Applications/ASTAP.app/Contents/MacOS/astap";
             paths.watneyBinaryPath = "/usr/local/bin/watney-solve";
             paths.wcsPath = "/usr/local/bin/wcsinfo";
+            paths.asterionBinaryPath = "/usr/local/bin/asterion";
             break;
         case WIN_ANSVR:
             paths.confPath = QDir::homePath() + "/AppData/Local/cygwin_ansvr/etc/astrometry/backend.cfg";
@@ -107,6 +122,7 @@ ExternalProgramPaths ExternalExtractorSolver::getDefaultExternalPaths(ComputerSy
             paths.solverPath = QDir::homePath() + "/AppData/Local/cygwin_ansvr/lib/astrometry/bin/solve-field.exe";
             paths.astapBinaryPath = "C:/Program Files/astap/astap.exe";
             paths.watneyBinaryPath = "C:/watney/watney-solve.exe";
+            paths.asterionBinaryPath = "C:/Program Files/asterion/asterion.exe";
             paths.wcsPath = QDir::homePath() + "/AppData/Local/cygwin_ansvr/lib/astrometry/bin/wcsinfo.exe";
             break;
         case WIN_CYGWIN:
@@ -115,11 +131,28 @@ ExternalProgramPaths ExternalExtractorSolver::getDefaultExternalPaths(ComputerSy
             paths.solverPath = "C:/cygwin64/bin/solve-field";
             paths.astapBinaryPath = "C:/Program Files/astap/astap.exe";
             paths.watneyBinaryPath = "C:/watney/watney-solve.exe";
+            paths.asterionBinaryPath = "C:/Program Files/asterion/asterion.exe";
             paths.wcsPath = "C:/cygwin64/bin/wcsinfo";
             break;
     }
+    //Asterion has no installer: it is installed by putting the asterion program on the PATH, so use where it is found there
+    //when it is not at the default path.
+    if(!QFile(paths.asterionBinaryPath).exists())
+    {
+        const QString asterionOnPath = QStandardPaths::findExecutable("asterion");
+        if(!asterionOnPath.isEmpty())
+            paths.asterionBinaryPath = asterionOnPath;
+    }
     return paths;
 }
+QString ExternalExtractorSolver::resolveExecutable(const QString &path)
+{
+    if(path.isEmpty() || QFileInfo(path).isFile())
+        return path;
+    const QString found = QStandardPaths::findExecutable(path);
+    return found.isEmpty() ? path : found;
+}
+
 ExternalProgramPaths ExternalExtractorSolver::getDefaultExternalPaths()
 {
 #if defined(Q_OS_MACOS)
@@ -193,6 +226,12 @@ void ExternalExtractorSolver::run()
 
     QFile(cancelfn).remove();
 
+    //A program name such as "astap" or a program that is not at its configured path is looked up on the PATH.
+    externalPaths.solverPath = resolveExecutable(externalPaths.solverPath);
+    externalPaths.astapBinaryPath = resolveExecutable(externalPaths.astapBinaryPath);
+    externalPaths.watneyBinaryPath = resolveExecutable(externalPaths.watneyBinaryPath);
+    externalPaths.asterionBinaryPath = resolveExecutable(externalPaths.asterionBinaryPath);
+
     //These are the solvers that use External Astrometry.
     if(m_SolverType == SOLVER_LOCALASTROMETRY)
     {
@@ -215,6 +254,24 @@ void ExternalExtractorSolver::run()
         if(!QFileInfo::exists(externalPaths.astapBinaryPath))
         {
             emit logOutput("There is no ASTAP solver at " + externalPaths.astapBinaryPath + ", Aborting");
+            emit finished(-1);
+            return;
+        }
+    }
+    else if(m_SolverType == SOLVER_WATNEYASTROMETRY)
+    {
+        if(!QFileInfo::exists(externalPaths.watneyBinaryPath))
+        {
+            emit logOutput("There is no Watney solver at " + externalPaths.watneyBinaryPath + ", Aborting");
+            emit finished(-1);
+            return;
+        }
+    }
+    else if(m_SolverType == SOLVER_ASTERION)
+    {
+        if(!QFileInfo::exists(externalPaths.asterionBinaryPath))
+        {
+            emit logOutput("There is no Asterion solver at " + externalPaths.asterionBinaryPath + ", Aborting");
             emit finished(-1);
             return;
         }
@@ -257,6 +314,13 @@ void ExternalExtractorSolver::run()
                 cleanupTempFiles();
                 emit finished(result);
             }
+            else if(m_SolverType == SOLVER_ASTERION)
+            {
+                //Asterion always finds the stars itself: it cannot take a star list.
+                int result = runExternalAsterionSolver();
+                cleanupTempFiles();
+                emit finished(result);
+            }
             else
             {
                 if(!m_HasExtracted)
@@ -285,7 +349,7 @@ void ExternalExtractorSolver::run()
                         cleanupTempFiles();
                         emit finished(result);
                     }
-                    if(m_SolverType == SOLVER_WATNEYASTROMETRY)
+                    else if(m_SolverType == SOLVER_WATNEYASTROMETRY)
                     {
                         int result = runExternalWatneySolver();
                         cleanupTempFiles();
@@ -721,10 +785,8 @@ int ExternalExtractorSolver::runExternalASTAPSolver()
         solverArgs << "-z" << "0";
     if(m_UseScale)
     {
-        double scale = scalelo;
-        if(scaleunit == ARCSEC_PER_PIX)
-            scale = (scalehi + scalelo) / 2;
-        double degreesFOV = convertToDegreeHeight(scale);
+        //ASTAP takes one field of view, the height of the image in degrees: use the middle of the scale range.
+        double degreesFOV = convertToDegreeHeight((scalehi + scalelo) / 2);
         solverArgs << "-fov" << QString::number(degreesFOV);
     }
     if(m_UsePosition)
@@ -802,6 +864,19 @@ int ExternalExtractorSolver::runExternalASTAPSolver()
     return 0;
 }
 
+double ExternalExtractorSolver::watneyFieldRadius(double scale) const
+{
+    return watneyRadiusFromWidth(convertToDegreeWidth(scale));
+}
+
+double ExternalExtractorSolver::watneyRadiusFromWidth(double widthDegrees) const
+{
+    const double aspect = m_Statistics.width > 0 ? (double) m_Statistics.height / m_Statistics.width : 1.0;
+    const double height = widthDegrees * aspect;
+    // Watney accepts radii above 0.1 and up to 16 degrees
+    return qBound(0.11, sqrt(widthDegrees * widthDegrees + height * height) / 2.0, 16.0);
+}
+
 int ExternalExtractorSolver::runExternalWatneySolver()
 {
     emit logOutput("+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++");
@@ -844,18 +919,23 @@ int ExternalExtractorSolver::runExternalWatneySolver()
         solverArgs << "-m"; //manual, don't look in fits headers for position info
         if(m_UseScale) // Note: Watney can't use scale in a blind solve, so it is here
         {
-            double scale = scalelo;
-            if(scaleunit == ARCSEC_PER_PIX)
-                scale = (scalehi + scalelo) / 2;
-            double degreesFOV = convertToDegreeHeight(scale);
-            solverArgs << "--field-radius" << QString::number(degreesFOV);
+            // Watney's field radius is half the image diagonal, not the image height
+            const double radiusLow = watneyFieldRadius(scalelo);
+            const double radiusHigh = watneyFieldRadius(scalehi);
+            if(qAbs(radiusHigh - radiusLow) > 0.01 * qMax(radiusLow, radiusHigh))
+                solverArgs << "--field-radius-range" << QString("%1-%2").arg(QString::number(radiusLow), QString::number(radiusHigh));
+            else
+                solverArgs << "--field-radius" << QString::number(radiusLow);
         }
     }
     else
     {
+        // Watney tries the max radius, then halves it until it reaches the min radius. Take both from the
+        // field width limits of the profile, not from the position search radius, so the radii it tries
+        // reach down to the field of the image.
         solverArgs << "blind";
-        solverArgs << "--min-radius" << QString::number(0.5);
-        solverArgs << "--max-radius" << QString::number(m_ActiveParameters.search_radius);
+        solverArgs << "--min-radius" << QString::number(watneyRadiusFromWidth(m_ActiveParameters.minwidth));
+        solverArgs << "--max-radius" << QString::number(watneyRadiusFromWidth(m_ActiveParameters.maxwidth));
     }
 
     if(m_ExtractorType != EXTRACTOR_BUILTIN)
@@ -959,6 +1039,205 @@ int ExternalExtractorSolver::runExternalWatneySolver()
 //This method is copied and pasted and modified from getSolverOptionsFromFITS in Align in KStars
 //Then it was split in two parts (The other part is located in the MainWindow class)
 //This part generates the argument list from the options for the external solver only
+QStringList ExternalExtractorSolver::asterionArguments() const
+{
+    QStringList args;
+    //JSON on standard output, progress as plain lines on standard error, and the solution as a FITS header in <image>.wcs
+    args << "--json" << "--plain" << "--wcs";
+    //StellarSolver gives the hints it wants itself, so Asterion must not read others from the header of the image.
+    args << "--no-hints";
+    //Without a catalog folder, Asterion uses ASTERION_CATALOGS or ~/.asterion/catalogs
+    if(!externalPaths.asterionCatalogPath.isEmpty())
+        args << "--catalog-dir" << externalPaths.asterionCatalogPath;
+    args << "--timeout" << QString::number(m_ActiveParameters.solverTimeLimit);
+    if(m_ActiveParameters.downsample > 1)
+        args << "--binning" << QString::number(m_ActiveParameters.downsample);
+
+    //Asterion takes the scale as a range in arcseconds per pixel.
+    //Without a scale hint, the profile's field width limits still bound the search.
+    const double width = m_Statistics.width > 0 ? (double) m_Statistics.width : 1.0;
+    double scaleLow = m_ActiveParameters.minwidth * 3600.0 / width;
+    double scaleHigh = m_ActiveParameters.maxwidth * 3600.0 / width;
+    if(m_UseScale)
+    {
+        if(scaleunit == ARCSEC_PER_PIX)
+        {
+            scaleLow = scalelo;
+            scaleHigh = scalehi;
+        }
+        else
+        {
+            scaleLow = convertToDegreeWidth(scalelo) * 3600.0 / width;
+            scaleHigh = convertToDegreeWidth(scalehi) * 3600.0 / width;
+        }
+    }
+    //A longer focal length gives a smaller scale
+    if(scaleLow > scaleHigh)
+        std::swap(scaleLow, scaleHigh);
+    if(scaleLow > 0 && scaleHigh > 0)
+        args << "--scale-low" << QString::number(scaleLow) << "--scale-high" << QString::number(scaleHigh);
+
+    if(m_UsePosition)
+    {
+        args << "--ra" << QString::number(search_ra);
+        args << "--dec" << QString::number(search_dec);
+        args << "--radius" << QString::number(m_ActiveParameters.search_radius);
+    }
+
+    //Asterion's flipped images are StellarSolver's negative parity
+    if(m_ActiveParameters.search_parity == FITSImage::POSITIVE)
+        args << "--parity" << "NORMAL";
+    else if(m_ActiveParameters.search_parity == FITSImage::NEGATIVE)
+        args << "--parity" << "FLIPPED";
+
+    args << fileToProcess;
+    return args;
+}
+
+int ExternalExtractorSolver::runExternalAsterionSolver()
+{
+    emit logOutput("+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++");
+    emit logOutput("Configuring external Asterion solver");
+
+    int ret = saveAsFITS();
+    if(ret != 0)
+    {
+        emit logOutput("Failed to Save the image as a FITS File.");
+        return ret;
+    }
+
+    //Asterion writes its solution next to the image it solves
+    solutionFile = QFileInfo(fileToProcess).path() + "/" + QFileInfo(fileToProcess).completeBaseName() + ".wcs";
+    QFile(solutionFile).remove();
+
+    const QStringList solverArgs = asterionArguments();
+
+    solver.clear();
+    solver = new QProcess();
+    solver->setProcessChannelMode(QProcess::SeparateChannels);
+    //Standard output is the JSON result, read at the end. Standard error carries progress and errors.
+    if(m_AstrometryLogLevel != LOG_NONE)
+    {
+        connect(solver, &QProcess::readyReadStandardError, this, [this]()
+        {
+            const QStringList lines = QString::fromUtf8(solver->readAllStandardError()).split('\n');
+            QFile logFile(m_LogFileName);
+            const bool toFile = m_LogToFile && !m_LogFileName.isEmpty() && logFile.open(QIODevice::Append | QIODevice::Text);
+            QTextStream logStream(&logFile);
+            for(const QString &line : lines)
+            {
+                if(line.trimmed().isEmpty())
+                    continue;
+                emit logOutput(line.trimmed());
+                if(toFile)
+                    logStream << line.trimmed() << "\n";
+            }
+        });
+    }
+
+    solver->start(externalPaths.asterionBinaryPath, solverArgs);
+
+    emit logOutput("+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++");
+    emit logOutput("Starting external Asterion Solver with the " + m_ActiveParameters.listName + " profile...");
+    emit logOutput("Command: " + externalPaths.asterionBinaryPath + " " + solverArgs.join(" "));
+
+    //Asterion stops itself at the time limit it is given; wait a little longer than that
+    solver->waitForFinished(m_ActiveParameters.solverTimeLimit * 1000 * 1.2);
+
+    if(m_WasAborted)
+        return -1;
+    if(solver->error() == QProcess::Timedout)
+    {
+        emit logOutput("Solver timed out, aborting");
+        abort();
+        return -1;
+    }
+    if(solver->exitStatus() == QProcess::CrashExit)
+    {
+        emit logOutput("Solver crashed");
+        return -1;
+    }
+
+    //Errors such as "no catalog installed" are on standard error, which is not read above when logging is off
+    const QString errors = QString::fromUtf8(solver->readAllStandardError()).trimmed();
+    if(!errors.isEmpty())
+        emit logOutput(errors);
+
+    //Exit codes: 0 solved, 1 not solved, 2 invalid options or errors such as no catalog installed
+    if(solver->exitCode() == 2)
+    {
+        const QString catalogDir = externalPaths.asterionCatalogPath.isEmpty() ? QString() :
+                                   " --catalog-dir \"" + externalPaths.asterionCatalogPath + "\"";
+        emit logOutput("Asterion could not run. If no catalog is installed, install one with: asterion" + catalogDir +
+                       " --download-catalog tycho2");
+        return 2;
+    }
+    if(!getAsterionSolutionInformation(solver->readAllStandardOutput()))
+        return solver->exitCode() != 0 ? solver->exitCode() : -1;
+
+    loadWCS(); //Attempt to Load WCS, but don't totally fail if you don't find it.
+    m_HasSolved = true;
+    return 0;
+}
+
+bool ExternalExtractorSolver::getAsterionSolutionInformation(const QByteArray &json)
+{
+    QJsonParseError jsonError;
+    const QJsonDocument document = QJsonDocument::fromJson(json, &jsonError);
+    if (jsonError.error != QJsonParseError::NoError || !document.isObject())
+    {
+        emit logOutput("Asterion's result could not be read: " + QString::fromUtf8(json).trimmed());
+        return false;
+    }
+
+    const QJsonObject result = document.object();
+    if (!result["solved"].toBool())
+    {
+        emit logOutput(QString("Asterion could not solve the image (%1 stars found).").arg(result["stars"].toInt()));
+        return false;
+    }
+    if (!result.contains("ra") || !result.contains("dec") || !result.contains("scale") || !result.contains("rotation"))
+    {
+        emit logOutput("Asterion's result is not in the expected format.");
+        return false;
+    }
+
+    //Asterion gives the scale of the image's own pixels, whatever the binning
+    const double ra = result["ra"].toDouble();
+    const double dec = result["dec"].toDouble();
+    const double pixscale = result["scale"].toDouble();
+    const double orient = result["rotation"].toDouble();
+    const FITSImage::Parity parity = result["flipped"].toBool() ? FITSImage::NEGATIVE : FITSImage::POSITIVE;
+    const double fieldw = m_Statistics.width * pixscale / 60;
+    const double fieldh = m_Statistics.height * pixscale / 60;
+
+    char rastr[32], decstr[32];
+    ra2hmsstring(ra, rastr);
+    dec2dmsstring(dec, decstr);
+
+    double raErr = 0;
+    double decErr = 0;
+    if(m_UsePosition)
+    {
+        raErr = (search_ra - ra) * 3600;
+        decErr = (search_dec - dec) * 3600;
+    }
+
+    m_Solution = {fieldw, fieldh, ra, dec, orient, pixscale, parity, raErr, decErr};
+    emit logOutput("+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++");
+    emit logOutput(QString("Field center: (RA,Dec) = (%1, %2) deg.").arg( ra).arg( dec));
+    emit logOutput(QString("Field center: (RA H:M:S, Dec D:M:S) = (%1, %2).").arg( rastr, decstr));
+    if(m_UsePosition)
+        emit logOutput(QString("Field is: (%1, %2) deg from search coords.").arg( raErr).arg(decErr));
+    emit logOutput(QString("Field size: %1 x %2 arcminutes").arg( fieldw).arg(fieldh));
+    emit logOutput(QString("Pixel Scale: %1\"").arg( pixscale ));
+    emit logOutput(QString("Field rotation angle: up is %1 degrees E of N").arg( orient));
+    emit logOutput(QString("Field parity: %1").arg(FITSImage::getParityText(parity).toUtf8().data()));
+    emit logOutput(QString("Asterion matched %1 stars with an RMS of %2\" (catalog %3)\n")
+                   .arg(result["matchedStars"].toInt()).arg(result["rmsArcsec"].toDouble()).arg(result["index"].toString()));
+    return true;
+}
+
 QStringList ExternalExtractorSolver::getSolverArgsList()
 {
     QStringList solverArgs;

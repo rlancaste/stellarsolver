@@ -167,6 +167,11 @@ ExternalProgramPaths StellarSolver::getDefaultExternalPaths(ComputerSystemType s
     return ExternalExtractorSolver::getDefaultExternalPaths(system);
 };
 
+QString StellarSolver::resolveExecutable(const QString &path)
+{
+    return ExternalExtractorSolver::resolveExecutable(path);
+}
+
 ExternalProgramPaths StellarSolver::getDefaultExternalPaths()
 {
 #if defined(Q_OS_MACOS)
@@ -375,6 +380,18 @@ bool StellarSolver::checkParameters()
         params.multiAlgorithm = NOT_MULTI;
     }
 
+    //Asterion finds the stars itself and searches in parallel on its own.
+    if(m_SolverType == SOLVER_ASTERION && m_ProcessType == SOLVE)
+    {
+        if(m_ExtractorType != EXTRACTOR_BUILTIN)
+        {
+            if(m_SSLogLevel != LOG_OFF)
+                emit logOutput("Asterion always finds the stars itself.  Changing to built-in star extraction.");
+            m_ExtractorType = EXTRACTOR_BUILTIN;
+        }
+        params.multiAlgorithm = NOT_MULTI;
+    }
+
     if(m_ProcessType == SOLVE  && params.autoDownsample)
     {
         //Take whichever one is bigger
@@ -384,7 +401,7 @@ bool StellarSolver::checkParameters()
             emit logOutput(QString("Automatically downsampling the image by %1").arg(params.downsample));
     }
 
-    if(m_ProcessType == SOLVE && m_SolverType != SOLVER_ASTAP)
+    if(m_ProcessType == SOLVE && m_SolverType != SOLVER_ASTAP && m_SolverType != SOLVER_ASTERION)
     {
         if(m_SolverType == SOLVER_STELLARSOLVER && m_ExtractorType != EXTRACTOR_INTERNAL)
         {
