@@ -107,6 +107,15 @@ public:
    */
   static ExternalProgramPaths getDefaultExternalPaths();
 
+  /**
+   * @brief resolveExecutable finds the program that a configured external program path names.
+   * A path to an existing file is returned unchanged. Otherwise the path is looked up on the PATH,
+   * so a program name such as "astap" or "watney-solve" also works.
+   * @param path the configured path or program name
+   * @return the path of the program, or the configured path if no program was found
+   */
+  static QString resolveExecutable(const QString &path);
+
   // Notes for the function below:
   // Return the full path to index files to use when solving.
   // The input is a list of directory names, and index and healpix constraints.
