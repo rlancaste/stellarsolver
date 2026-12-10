@@ -315,13 +315,14 @@ static void oversamp_ann_ellipse(double r, double b, double *r_in2, double *r_ou
  * This is just different enough from the other aperture functions
  * that it doesn't quite make sense to use aperture.i.
  */
-int sep_sum_circann_multi(sep_image *im,
+static int sumCircannPrefix(sep_image *im,
                           double x, double y, double rmax, int n,
                           int id,
                           int subpix,
                           short inflag,
                           double *sum, double *sumvar, double *area,
-                          double *maskarea, short *flag)
+                          double *maskarea, short *flag,
+                            int prefixBins)
 {
     PIXTYPE pix, varpix;
     double dx, dy, dx1, dy2, offset, scale, scale2, tmp, rpix2;
@@ -356,9 +357,12 @@ int sep_sum_circann_multi(sep_image *im,
     scale2 = scale * scale;
     offset = 0.5 * (scale - 1.0);
 
-    r_out = rmax + 1.5; /* margin for interpolation */
-    r_out2 = r_out * r_out;
+    const int activeBins = prefixBins > 0 ? prefixBins : n;
     step = rmax / n;
+    r_out = step * activeBins + 1.5; /* includes every subpixel that can contribute */
+    if (activeBins == n)
+        r_out = rmax + 1.5;
+    r_out2 = r_out * r_out;
     stepdens = 1.0 / step;
     prevbinmargin = 0.7072;
     nextbinmargin = step - 0.7072;
@@ -480,7 +484,7 @@ int sep_sum_circann_multi(sep_image *im,
                         for (sx = subpix; sx--; dx1 += scale)
                         {
                             j = (int)(sqrt(dx1 * dx1 + dy2) * stepdens);
-                            if (j < n)
+                            if (j < activeBins)
                             {
                                 if (ismasked)
                                     maskarea[j] += scale2;
@@ -498,7 +502,7 @@ int sep_sum_circann_multi(sep_image *im,
                     /* pixel not close to bin boundary */
                 {
                     j = (int)(rpix * stepdens);
-                    if (j < n)
+                    if (j < activeBins)
                     {
                         if (ismasked)
                             maskarea[j] += 1.0;
@@ -548,6 +552,18 @@ int sep_sum_circann_multi(sep_image *im,
     return status;
 }
 
+
+int sep_sum_circann_multi(sep_image *im,
+                          double x, double y, double rmax, int n,
+                          int id,
+                          int subpix,
+                          short inflag,
+                          double *sum, double *sumvar, double *area,
+                          double *maskarea, short *flag)
+{
+    return sumCircannPrefix(im, x, y, rmax, n, id, subpix, inflag, sum,
+                           sumvar, area, maskarea, flag, n);
+}
 
 /* for use in flux_radius */
 static double inverse(double xmax, double *y, int n, double ytarg)
@@ -607,6 +623,45 @@ int sep_flux_radius(sep_image *im,
         r[i] = inverse(rmax, sumbuf, FLUX_RADIUS_BUFSIZE, fluxfrac[i] * f);
 
     return status;
+}
+
+// The internal extractor knows the normalization flux and only consumes HFR.
+// An inner-prefix scan preserves the original annulus width and accumulation
+// order. Once any cumulative bin crosses the target, outer bins cannot change
+// the first crossing used by inverse(), even on nonmonotonic flux curves.
+int sep_half_flux_radius(sep_image *im, double x, double y, double rmax, int subpix,
+                         double totalFlux, double *radius)
+{
+    constexpr int prefixBins = 12;
+    const double half = 0.5;
+    const double target = half * totalFlux;
+    short flag = 0;
+    if (rmax > 0.0 && std::isfinite(target) && !im->mask && !im->segmap &&
+            im->noise_type == SEP_NOISE_NONE)
+    {
+        double sum[FLUX_RADIUS_BUFSIZE], variance[FLUX_RADIUS_BUFSIZE];
+        double area[FLUX_RADIUS_BUFSIZE], maskArea[FLUX_RADIUS_BUFSIZE];
+        const int status = sumCircannPrefix(im, x, y, rmax, FLUX_RADIUS_BUFSIZE,
+                           0, subpix, 0, sum, variance, area, maskArea, &flag, prefixBins);
+        if (status == 0)
+        {
+            for (int i = 0; i < prefixBins; ++i)
+            {
+                if (i > 0)
+                    sum[i] += sum[i - 1];
+                if (!std::isfinite(sum[i]))
+                    break;
+                if (sum[i] >= target)
+                {
+                    // inverse() only reads through the first crossing.
+                    *radius = inverse(rmax, sum, FLUX_RADIUS_BUFSIZE, target);
+                    return 0;
+                }
+            }
+        }
+    }
+    double fraction = half;
+    return sep_flux_radius(im, x, y, rmax, 0, subpix, 0, &totalFlux, &fraction, 1, radius, &flag);
 }
 
 /*****************************************************************************/

@@ -545,10 +545,6 @@ QList<FITSImage::Star> InternalExtractorSolver::extractPartition(const ImagePara
         }
     };
 
-    //These are for the HFR
-    double requested_frac[2] = { 0.5, 0.99 };
-    double flux_fractions[2] = {0};
-    short flux_flag = 0;
     std::vector<std::pair<int, double>> ovals;
     int numToProcess = 0;
 
@@ -713,11 +709,10 @@ QList<FITSImage::Star> InternalExtractorSolver::extractPartition(const ImagePara
 
         if(m_ProcessType == EXTRACT_WITH_HFR)
         {
-            //Get HFR
-            sep_flux_radius(&im, catalog->x[i], catalog->y[i], maxRadius, 0, m_ActiveParameters.subpix, 0, &flux, requested_frac, 2,
-                            flux_fractions,
-                            &flux_flag);
-            HFR = flux_fractions[0];
+            double radius = 0;
+            sep_half_flux_radius(&im, catalog->x[i], catalog->y[i], maxRadius,
+                                 m_ActiveParameters.subpix, flux, &radius);
+            HFR = radius;
         }
 
         FITSImage::Star oneStar = {xPos,
