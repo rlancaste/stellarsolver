@@ -617,8 +617,10 @@ QList<FITSImage::Star> InternalExtractorSolver::extractPartition(const ImagePara
     const double extractionThreshold = m_ActiveParameters.threshold_bg_multiple * bkg->globalrms +
                                        m_ActiveParameters.threshold_offset;
     //fprintf(stderr, "Using %.1f =  %.1f * %.1f + %.1f\n", extractionThreshold, m_ActiveParameters.threshold_bg_multiple, bkg->globalrms,  m_ActiveParameters.threshold_offset);
+    // constData(), not data(): this runs in several partition threads at once, and data() would detach
+    // convFilter (it is implicitly shared with StellarSolver's copy) from all of them concurrently.
     status = extractor->sep_extract(&im, extractionThreshold, SEP_THRESH_ABS, m_ActiveParameters.minarea,
-                                    convFilter.data(),
+                                    convFilter.constData(),
                                     sqrt(convFilter.size()), sqrt(convFilter.size()), SEP_FILTER_CONV,
                                     m_ActiveParameters.deblend_thresh,
                                     m_ActiveParameters.deblend_contrast, m_ActiveParameters.clean, m_ActiveParameters.clean_param, &catalog);
