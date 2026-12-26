@@ -75,6 +75,7 @@ InternalExtractorSolver::~InternalExtractorSolver()
 //This is the abort method.  For the internal solver it sets a cancel variable. It quits the thread.  And it cancels any SEP threads that are in progress.
 void InternalExtractorSolver::abort()
 {
+    m_WasAborted = true; // Must be set before the flags below, see prepare_job()
     waitSEP();
     quit();
 
@@ -82,7 +83,6 @@ void InternalExtractorSolver::abort()
     thejob.bp.solver.quit_now = TRUE;
     if(!isChildSolver)
         emit logOutput("Aborting...");
-    m_WasAborted = true;
 }
 
 void InternalExtractorSolver::waitSEP()
@@ -1074,6 +1074,13 @@ bool InternalExtractorSolver::prepare_job()
     //These initialize the blind and solver objects, and they MUST be in this order according to astrometry.net
     blind_init(bp);
     solver_set_default_values(sp);
+
+    //The init calls above zero the cancel flags, so an abort() that came before this point has to be applied again
+    if(m_WasAborted)
+    {
+        bp->cancelled = TRUE;
+        sp->quit_now = TRUE;
+    }
 
     //These set the width and the height of the image in the solver
     sp->field_maxx = m_Statistics.width;

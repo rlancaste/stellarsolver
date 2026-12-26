@@ -231,7 +231,9 @@ bool StellarSolver::extract(bool calculateHFR, QRect frame)
 
     // This loop will wait syncrounously for the finished signal that the star extraction is done
     QEventLoop loop;
-    connect(this, &StellarSolver::finished, &loop, &QEventLoop::quit);
+    // Queued, because start() can emit finished() before loop.exec() is entered (e.g. when no stars are found).
+    // A direct quit() would be lost then and the loop would never end.
+    connect(this, &StellarSolver::finished, &loop, &QEventLoop::quit, Qt::QueuedConnection);
     start();
     loop.exec(QEventLoop::ExcludeUserInputEvents);
 
@@ -244,7 +246,9 @@ bool StellarSolver::solve()
 
     // This loop will wait syncrounously for the finished signal that the solving is done
     QEventLoop loop;
-    connect(this, &StellarSolver::finished, &loop, &QEventLoop::quit);
+    // Queued, because start() can emit finished() before loop.exec() is entered (e.g. when no stars are found).
+    // A direct quit() would be lost then and the loop would never end.
+    connect(this, &StellarSolver::finished, &loop, &QEventLoop::quit, Qt::QueuedConnection);
     start();
     loop.exec(QEventLoop::ExcludeUserInputEvents);
 
