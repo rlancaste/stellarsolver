@@ -295,6 +295,10 @@ int sep_flux_radius(sep_image *im,
                     double *fluxtot, double *fluxfrac, int n,
                     double *r, short *flag);
 
+/* HFR with an existing normalization flux. The extractor does not use the flags. */
+int sep_half_flux_radius(sep_image *im, double x, double y, double rmax, int subpix,
+                         double totalFlux, double *radius);
+
 /* sep_kron_radius()
  *
  * Calculate Kron radius within an ellipse given by
