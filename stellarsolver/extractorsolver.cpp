@@ -54,26 +54,29 @@ void ExtractorSolver::setSearchPositionInDegrees(double ra, double dec)
     search_dec = dec;
 }
 
-double ExtractorSolver::convertToDegreeHeight(double scale)
+double ExtractorSolver::convertToDegreeWidth(double scale) const
 {
     switch(scaleunit)
     {
-        case DEG_WIDTH:
-            return scale;
-            break;
         case ARCMIN_WIDTH:
             return arcmin2deg(scale);
-            break;
         case ARCSEC_PER_PIX:
-            return arcsec2deg(scale) * (double) m_Statistics.height;
-            break;
+            return arcsec2deg(scale) * (double) m_Statistics.width;
         case FOCAL_MM:
             return rad2deg(2. * atan(36. / (2. * scale)));
-            break;
+        case DEG_WIDTH:
         default:
             return scale;
-            break;
     }
+}
+
+double ExtractorSolver::convertToDegreeHeight(double scale) const
+{
+    if(scaleunit == ARCSEC_PER_PIX)
+        return arcsec2deg(scale) * (double) m_Statistics.height;
+    // The other units give the width of the image: scale it by the aspect ratio
+    const double aspect = m_Statistics.width > 0 ? (double) m_Statistics.height / m_Statistics.width : 1.0;
+    return convertToDegreeWidth(scale) * aspect;
 }
 
 void ExtractorSolver::execute()

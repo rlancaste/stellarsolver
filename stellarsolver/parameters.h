@@ -103,6 +103,8 @@ typedef struct STELLARSOLVER_API ExternalProgramPaths
     QString astapBinaryPath;        //Path to the ASTAP Program binary
     QString watneyBinaryPath;       //Path to the Watney Program binary
     QString wcsPath;                //Path to the WCSInfo binary
+    QString asterionBinaryPath;     //Path to the Asterion Program binary
+    QString asterionCatalogPath;    //Folder of the Asterion catalogs (empty: Asterion's own default, ~/.asterion/catalogs)
 } ExternalProgramPaths;
 
 // This is the units used by astrometry.net for the scale for plate solving
@@ -148,11 +150,15 @@ typedef enum { EXTRACTOR_INTERNAL, //This uses internal SEP to Extract Sources
                EXTRACTOR_BUILTIN  //This uses whatever default star extraction method the selected solver uses
              } ExtractorType;
 
+// Programs built against several StellarSolver versions can check for SOLVER_ASTERION and the Asterion paths with this
+#define STELLARSOLVER_HAS_ASTERION 1
+
 typedef enum { SOLVER_STELLARSOLVER,    //This uses the internal build of astrometry.net
                SOLVER_LOCALASTROMETRY,  //This uses an astrometry.net or ANSVR locally on this computer
                SOLVER_ASTAP,            //This uses a local installation of ASTAP
                SOLVER_WATNEYASTROMETRY,  //This uses the local Watney Astrometry Solver
-               SOLVER_ONLINEASTROMETRY  //This uses the online astrometry.net or ASTAP
+               SOLVER_ONLINEASTROMETRY, //This uses the online astrometry.net or ASTAP
+               SOLVER_ASTERION          //This uses a local installation of Asterion (added last to keep the saved values of the others)
              } SolverType;
 
 //This gets the processType as a string explaining the command StellarSolver is Running
@@ -213,6 +219,10 @@ static QString getCommandString(SSolver::ProcessType processType, SSolver::Extra
 
             case SOLVER_ONLINEASTROMETRY:
                 commandString += "online solver ";
+                break;
+
+            case SOLVER_ASTERION:
+                commandString += "local Asterion ";
                 break;
         }
     }

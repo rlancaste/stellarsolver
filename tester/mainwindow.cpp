@@ -205,6 +205,8 @@ MainWindow::MainWindow() :
     ui->solverPath->setToolTip("The path to the external Astrometry.net solve-field executable");
     ui->astapPath->setToolTip("The path to the external ASTAP executable");
     ui->watneyPath->setToolTip("The path to the external Watney Astrometry Solver executable");
+    ui->asterionPath->setToolTip("The path to the external Asterion executable");
+    ui->asterionCatalogPath->setToolTip("The folder of the Asterion catalogs. Empty: ASTERION_CATALOGS or ~/.asterion/catalogs");
     ui->basePath->setToolTip("The base path where SExtractor and astrometry.net temporary files are saved on your computer");
     ui->openTemp->setToolTip("Opens the directory (above) to where the external solvers save their files");
     ui->wcsPath->setToolTip("The path to wcsinfo for the external Astrometry.net");
@@ -230,6 +232,8 @@ MainWindow::MainWindow() :
         ui->solverPath->setText(paths.solverPath);
         ui->astapPath->setText(paths.astapBinaryPath);
         ui->watneyPath->setText(paths.watneyBinaryPath);
+        ui->asterionPath->setText(paths.asterionBinaryPath);
+        ui->asterionCatalogPath->setText(paths.asterionCatalogPath);
         ui->wcsPath->setText(paths.wcsPath);
     });
     ui->setPathsAutomatically->setToolTip("This allows you to select the default values of typical configurations of paths to external files/programs on different systems from a dropdown");
@@ -486,6 +490,8 @@ MainWindow::MainWindow() :
     ui->solverPath->setText(programSettings.value("solverPath", paths.solverPath).toString());
     ui->astapPath->setText(programSettings.value("astapBinaryPath", paths.astapBinaryPath).toString());
     ui->watneyPath->setText(programSettings.value("watneyBinaryPath", paths.watneyBinaryPath).toString());
+    ui->asterionPath->setText(programSettings.value("asterionBinaryPath", paths.asterionBinaryPath).toString());
+    ui->asterionCatalogPath->setText(programSettings.value("asterionCatalogPath", paths.asterionCatalogPath).toString());
     ui->wcsPath->setText(programSettings.value("wcsPath", paths.wcsPath).toString());
     ui->cleanupTemp->setChecked(programSettings.value("cleanupTemporaryFiles", temp.property("CleanupTemporaryFiles")).toBool());
     ui->generateAstrometryConfig->setChecked(programSettings.value("autoGenerateAstroConfig", temp.property("AutoGenerateAstroConfig")).toBool());
@@ -972,6 +978,8 @@ void MainWindow::setupExternalExtractorSolverIfNeeded()
     externalPaths.solverPath = ui->solverPath->text();
     externalPaths.astapBinaryPath = ui->astapPath->text();
     externalPaths.watneyBinaryPath = ui->watneyPath->text();
+    externalPaths.asterionBinaryPath = ui->asterionPath->text();
+    externalPaths.asterionCatalogPath = ui->asterionCatalogPath->text();
     externalPaths.wcsPath = ui->wcsPath->text();
     stellarSolver.setExternalFilePaths(externalPaths);
 
@@ -2321,6 +2329,8 @@ void MainWindow::closeEvent(QCloseEvent *event)
     programSettings.setValue("solverProfile", ui->solverProfile->currentIndex());
     programSettings.setValue("astapBinaryPath", ui->astapPath->text());
     programSettings.setValue("watneyBinaryPath", ui->watneyPath->text());
+    programSettings.setValue("asterionBinaryPath", ui->asterionPath->text());
+    programSettings.setValue("asterionCatalogPath", ui->asterionCatalogPath->text());
     programSettings.setValue("wcsPath", ui->wcsPath->text());
     programSettings.setValue("cleanupTemporaryFiles",  ui->cleanupTemp->isChecked());
     programSettings.setValue("autoGenerateAstroConfig", ui->generateAstrometryConfig->isChecked());

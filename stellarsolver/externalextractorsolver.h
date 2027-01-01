@@ -89,6 +89,32 @@ class STELLARSOLVER_API ExternalExtractorSolver : public InternalExtractorSolver
         static ExternalProgramPaths getDefaultExternalPaths();
 
         /**
+         * @brief resolveExecutable finds the program that a configured path names.
+         * A path to an existing file is returned unchanged. Otherwise the path is looked up with
+         * QStandardPaths::findExecutable, so a program name such as "astap" or "watney-solve" is
+         * found on the PATH.
+         * @param path the configured path or program name
+         * @return the path of the program, or the configured path if no program was found
+         */
+        static QString resolveExecutable(const QString &path);
+
+        /**
+         * @brief watneyFieldRadius converts a scale in the current scale units to the field radius Watney expects,
+         * half the diagonal of the image in degrees, limited to the 0.11 to 16 degrees Watney accepts.
+         * @param scale the scale in the current scale units
+         * @return the field radius in degrees
+         */
+        double watneyFieldRadius(double scale) const;
+
+        /**
+         * @brief watneyRadiusFromWidth converts an image width in degrees to the field radius Watney expects,
+         * half the diagonal of an image with this image's aspect ratio, limited to 0.11 to 16 degrees.
+         * @param widthDegrees the image width in degrees
+         * @return the field radius in degrees
+         */
+        double watneyRadiusFromWidth(double widthDegrees) const;
+
+        /**
          * @brief setExternalFilePaths sets the external file paths for the external programs
          * @param paths are the paths to set
          */
@@ -180,6 +206,19 @@ class STELLARSOLVER_API ExternalExtractorSolver : public InternalExtractorSolver
         int runExternalWatneySolver();
 
         /**
+         * @brief runExternalAsterionSolver runs the local Asterion solver with its own command line
+         * (not its ASTAP compatibility mode), reading its result as JSON
+         * @return 0 if it succeeds
+         */
+        int runExternalAsterionSolver();
+
+        /**
+         * @brief asterionArguments builds Asterion's command line for the image saved at fileToProcess
+         * @return the arguments
+         */
+        QStringList asterionArguments() const;
+
+        /**
          * @brief getSolutionInformation gets the Solution Info from the local astrometry.net solution file (WCS)
          * @return
          */
@@ -196,6 +235,13 @@ class STELLARSOLVER_API ExternalExtractorSolver : public InternalExtractorSolver
          * @return
          */
         bool getWatneySolutionInformation();
+
+        /**
+         * @brief getAsterionSolutionInformation gets the Solution Info from the JSON Asterion prints
+         * @param json the standard output of Asterion
+         * @return true if the image was solved
+         */
+        bool getAsterionSolutionInformation(const QByteArray &json);
 
         /**
          * @brief logSolver will log the output of the solver to a file or program output

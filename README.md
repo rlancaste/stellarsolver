@@ -92,6 +92,7 @@ of them.  The goal is not just to replace all of these other ways of plate solvi
 - ANSVR (Astrometry on Windows) [https://adgsoftware.com/ansvr/](https://adgsoftware.com/ansvr/)
 - ASTAP - [http://www.hnsky.org/astap.htm](http://www.hnsky.org/astap.htm)
 - Watney Astrometric Solver [https://github.com/Jusas/WatneyAstrometry](https://github.com/Jusas/WatneyAstrometry)
+- Asterion [https://github.com/asterion-solver/asterion](https://github.com/asterion-solver/asterion), which finds its stars itself and uses its own catalogs, installed with `asterion --download-catalog tycho2` (or `gaia-500` for fields narrower than 0.7°). StellarSolver passes the catalog folder (`asterionCatalogPath`, `/opt/asterion/catalogs` by default on Linux when it exists) or lets Asterion use `~/.asterion/catalogs`.
 
 - SExtractor is a little more difficult.  It can't be installed on Windows to my knowledge.  The installation of astrometry.net on ubuntu installs 
 SExtractor as well so it is taken care of.  And on Macs, you can install it with astrometry.net in homebrew.
