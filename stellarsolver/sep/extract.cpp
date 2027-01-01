@@ -154,7 +154,7 @@ void Extract::apply_mask_line(arraybuffer *mbuf, arraybuffer *imbuf, arraybuffer
 
 /****************************** extract **************************************/
 int Extract::sep_extract(sep_image *image, float thresh, int thresh_type,
-                         int minarea, float *conv, int convw, int convh,
+                         int minarea, const float *conv, int convw, int convh,
                          int filter_type, int deblend_nthresh, double deblend_cont,
                          int clean_flag, double clean_param,
                          sep_catalog **catalog)

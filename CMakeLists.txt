@@ -116,7 +116,6 @@ if(USE_QT5)
     find_package(Qt5 5.15 REQUIRED COMPONENTS Gui Widgets Core Concurrent Network)
     set(LIBRARY_NAME stellarsolver)
 else()
-    message(WARNING "QT6 support is fairly new and not fully vetted yet.  Currently there is an issue with partitioning in StellarSolver in QT6.")
     find_package(Qt6 REQUIRED COMPONENTS Gui Widgets Core Concurrent Network)
     set(LIBRARY_NAME stellarsolver6)
 endif()
@@ -641,6 +640,11 @@ if(BUILD_TESTS)
     add_executable(TestAsterion ${CMAKE_CURRENT_SOURCE_DIR}/tests/testasterion.cpp)
     target_link_libraries(TestAsterion PUBLIC StellarSolverTestsLib Qt::Test)
     target_compile_definitions(TestAsterion PRIVATE DEMO_IMAGE="${CMAKE_CURRENT_SOURCE_DIR}/demos/randomsky.fits")
+    add_executable(TestHalfFluxRadius
+        tests/testhalffluxradius.cpp
+        stellarsolver/sep/aperture.cpp
+        stellarsolver/sep/util.cpp
+    )
 
     file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/demos/pleiades.jpg" DESTINATION "${CMAKE_BINARY_DIR}/")
     file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/demos/randomsky.fits" DESTINATION "${CMAKE_BINARY_DIR}/")

@@ -236,7 +236,9 @@ bool StellarSolver::extract(bool calculateHFR, QRect frame)
 
     // This loop will wait syncrounously for the finished signal that the star extraction is done
     QEventLoop loop;
-    connect(this, &StellarSolver::finished, &loop, &QEventLoop::quit);
+    // Queued, because start() can emit finished() before loop.exec() is entered (e.g. when no stars are found).
+    // A direct quit() would be lost then and the loop would never end.
+    connect(this, &StellarSolver::finished, &loop, &QEventLoop::quit, Qt::QueuedConnection);
     start();
     loop.exec(QEventLoop::ExcludeUserInputEvents);
 
@@ -249,7 +251,9 @@ bool StellarSolver::solve()
 
     // This loop will wait syncrounously for the finished signal that the solving is done
     QEventLoop loop;
-    connect(this, &StellarSolver::finished, &loop, &QEventLoop::quit);
+    // Queued, because start() can emit finished() before loop.exec() is entered (e.g. when no stars are found).
+    // A direct quit() would be lost then and the loop would never end.
+    connect(this, &StellarSolver::finished, &loop, &QEventLoop::quit, Qt::QueuedConnection);
     start();
     loop.exec(QEventLoop::ExcludeUserInputEvents);
 
@@ -352,14 +356,6 @@ bool StellarSolver::checkParameters()
         emit logOutput("The image buffer is not loaded, please load an image before processing it.");
         return false;
     }
-    #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        if(params.partition == true)
-        {
-            emit logOutput("There is a crash sometimes on QT6 when using partitioning. You are using QT6, so I am disabling partitioning to prevent a crash.");
-            params.partition = false;
-        }
-    #endif
-
     if(m_ProcessType == SOLVE && m_SolverType == SOLVER_WATNEYASTROMETRY && (m_Statistics.dataType == SEP_TFLOAT || m_Statistics.dataType == SEP_TDOUBLE))
     {
         emit logOutput("The Watney Solver cannot solve floating point images.");

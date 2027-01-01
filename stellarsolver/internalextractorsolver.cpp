@@ -75,6 +75,7 @@ InternalExtractorSolver::~InternalExtractorSolver()
 //This is the abort method.  For the internal solver it sets a cancel variable. It quits the thread.  And it cancels any SEP threads that are in progress.
 void InternalExtractorSolver::abort()
 {
+    m_WasAborted = true; // Must be set before the flags below, see prepare_job()
     waitSEP();
     quit();
 
@@ -82,7 +83,6 @@ void InternalExtractorSolver::abort()
     thejob.bp.solver.quit_now = TRUE;
     if(!isChildSolver)
         emit logOutput("Aborting...");
-    m_WasAborted = true;
 }
 
 void InternalExtractorSolver::waitSEP()
@@ -324,6 +324,10 @@ int InternalExtractorSolver::runSEPExtractor()
     QVector<float *> dataBuffers;
     QList<StartupOffset> startupOffsets;
     QList<FITSImage::Background> backgrounds;
+    // Partitions are only launched after all of them are set up. Each worker thread gets a pointer
+    // into backgrounds, and in Qt6 QList stores elements contiguously, so appending to it while
+    // threads are running would reallocate it and leave them writing to freed memory.
+    QList<ImageParams> partitionParams;
 
     // The margin is extra image placed around partitions, so we can detect large stars near
     // the edges of the partitions. The margin size needs to be about half the size of a star to
@@ -409,13 +413,9 @@ int InternalExtractorSolver::runSEPExtractor()
                                           subWidth,
                                           subHeight,
                                           m_ActiveParameters.initialKeep / m_PartitionThreads,
-                                          &backgrounds[backgrounds.size() - 1]
+                                          nullptr
                                          };
-                #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-                    futures.append(QtConcurrent::run(&InternalExtractorSolver::extractPartition, this, parameters));
-                #else
-                    futures.append(QtConcurrent::run(this, &InternalExtractorSolver::extractPartition, parameters));
-                #endif
+                partitionParams.append(parameters);
             }
         }
     }
@@ -446,7 +446,15 @@ int InternalExtractorSolver::runSEPExtractor()
         FITSImage::Background tempBackground;
         backgrounds.append(tempBackground);
 
-        ImageParams parameters = {data, subWidth, subHeight, 0, 0, subWidth, subHeight, static_cast<uint32_t>(m_ActiveParameters.initialKeep), &backgrounds[backgrounds.size() - 1]};
+        ImageParams parameters = {data, subWidth, subHeight, 0, 0, subWidth, subHeight, static_cast<uint32_t>(m_ActiveParameters.initialKeep), nullptr};
+        partitionParams.append(parameters);
+    }
+
+    // backgrounds no longer changes size from here on, so pointers into it stay valid.
+    for (int i = 0; i < partitionParams.size(); i++)
+    {
+        ImageParams parameters = partitionParams.at(i);
+        parameters.background = &backgrounds[i];
         #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
             futures.append(QtConcurrent::run(&InternalExtractorSolver::extractPartition, this, parameters));
         #else
@@ -545,10 +553,6 @@ QList<FITSImage::Star> InternalExtractorSolver::extractPartition(const ImagePara
         }
     };
 
-    //These are for the HFR
-    double requested_frac[2] = { 0.5, 0.99 };
-    double flux_fractions[2] = {0};
-    short flux_flag = 0;
     std::vector<std::pair<int, double>> ovals;
     int numToProcess = 0;
 
@@ -609,8 +613,10 @@ QList<FITSImage::Star> InternalExtractorSolver::extractPartition(const ImagePara
     const double extractionThreshold = m_ActiveParameters.threshold_bg_multiple * bkg->globalrms +
                                        m_ActiveParameters.threshold_offset;
     //fprintf(stderr, "Using %.1f =  %.1f * %.1f + %.1f\n", extractionThreshold, m_ActiveParameters.threshold_bg_multiple, bkg->globalrms,  m_ActiveParameters.threshold_offset);
+    // constData(), not data(): this runs in several partition threads at once, and data() would detach
+    // convFilter (it is implicitly shared with StellarSolver's copy) from all of them concurrently.
     status = extractor->sep_extract(&im, extractionThreshold, SEP_THRESH_ABS, m_ActiveParameters.minarea,
-                                    convFilter.data(),
+                                    convFilter.constData(),
                                     sqrt(convFilter.size()), sqrt(convFilter.size()), SEP_FILTER_CONV,
                                     m_ActiveParameters.deblend_thresh,
                                     m_ActiveParameters.deblend_contrast, m_ActiveParameters.clean, m_ActiveParameters.clean_param, &catalog);
@@ -713,11 +719,10 @@ QList<FITSImage::Star> InternalExtractorSolver::extractPartition(const ImagePara
 
         if(m_ProcessType == EXTRACT_WITH_HFR)
         {
-            //Get HFR
-            sep_flux_radius(&im, catalog->x[i], catalog->y[i], maxRadius, 0, m_ActiveParameters.subpix, 0, &flux, requested_frac, 2,
-                            flux_fractions,
-                            &flux_flag);
-            HFR = flux_fractions[0];
+            double radius = 0;
+            sep_half_flux_radius(&im, catalog->x[i], catalog->y[i], maxRadius,
+                                 m_ActiveParameters.subpix, flux, &radius);
+            HFR = radius;
         }
 
         FITSImage::Star oneStar = {xPos,
@@ -1064,6 +1069,13 @@ bool InternalExtractorSolver::prepare_job()
     //These initialize the blind and solver objects, and they MUST be in this order according to astrometry.net
     blind_init(bp);
     solver_set_default_values(sp);
+
+    //The init calls above zero the cancel flags, so an abort() that came before this point has to be applied again
+    if(m_WasAborted)
+    {
+        bp->cancelled = TRUE;
+        sp->quit_now = TRUE;
+    }
 
     //These set the width and the height of the image in the solver
     sp->field_maxx = m_Statistics.width;
